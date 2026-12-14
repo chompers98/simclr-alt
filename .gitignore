@@ -4,3 +4,4 @@ pytorch_mps/runs/
 __pycache__/
 .pytest_cache/
 *.pt
+pytorch_mps/STATUS.md
