@@ -36,5 +36,33 @@ scripts/run_linear_eval.sh runs/cifar10_r18_bs512_e400/encoder.pt
 - Augmentation by torchvision (PIL) instead of tf.image: jitter/crop are equivalent in spec, not bit-identical.
 - One pretrain seed; linear eval over 3 seeds.
 
-## Results
-(filled after the run)
+## Results (M5 Pro MPS, ResNet-18, CIFAR-10, bs=512, 400 epochs)
+
+### Pretraining trajectory (`runs/cifar10_r18_bs512_e400/log.csv`)
+Total wall-clock time: **8.28 h** (avg **73.2 s/epoch** on Apple M5 Pro, MPS, fp32, `num_workers=8`).
+
+| Epoch | Loss (`loss_a + loss_b`) | Contrastive Acc | LR | Monitor kNN Top-1 |
+|---:|---:|---:|---:|---:|
+| 1 | 12.8044 | 6.0% | 0.1979 | — |
+| 10 | 11.3367 | 36.1% | 1.9979 | 58.29% |
+| 50 | 10.8766 | 57.8% | 1.9486 | 74.90% |
+| 100 | 10.7823 | 62.4% | 1.7486 | 79.55% |
+| 200 | 10.6470 | 68.5% | 1.0403 | 84.49% |
+| 300 | 10.5420 | 73.0% | 0.3073 | 86.71% |
+| 400 | 10.5021 | 74.9% | 0.0000 | **87.56%** |
+
+### Linear evaluation (`runs/cifar10_r18_bs512_e400/linear_eval.json`)
+Frozen encoder + linear head trained for 100 epochs (Nesterov SGD, `lr=0.1 * bs/256 = 0.2`, `wd=0`, `bs=512`), 3 seeds (**49m 54s** total):
+- Seed 0: **89.56%**
+- Seed 1: **89.51%**
+- Seed 2: **89.59%**
+- **Mean ± Std: `89.55% ± 0.04%`**
+
+### Comparison with official SimCLR references
+| Setup | Backbone | Batch Size | Epochs | CIFAR-10 Linear Eval Top-1 | Source |
+|---|---|---:|---:|---:|---|
+| **Ours (PyTorch/MPS)** | ResNet-18 | 512 | 400 | **89.55% ± 0.04%** | This run (3 eval seeds, 1 pretrain seed) |
+| Official TF1 README | ResNet-18 | 512 | 1000 | ~91% | `google-research/simclr` README |
+| Official Paper (App. B.9) | ResNet-50 | 1024 | 1000 | 94.0% | Chen et al. (2020), Appendix B.9 |
+
+The ~1.45 pp gap relative to the official ResNet-18 README reference (~91%) is consistent with training for 400 epochs instead of 1000 epochs (cf. Appendix B.9, Figure B.7, showing continued gains between 400 and 1000 epochs on CIFAR-10). The ~4.45 pp gap to the paper's 94.0% headline CIFAR-10 number additionally reflects the smaller backbone (ResNet-18 vs. ResNet-50) and smaller batch size (512 vs. 1024).

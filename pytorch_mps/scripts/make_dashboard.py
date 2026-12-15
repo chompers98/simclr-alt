@@ -5,6 +5,7 @@ python scripts/make_dashboard.py [--run runs/cifar10_r18_bs512_e400] [--out STAT
 import argparse
 import csv
 import datetime as dt
+import json
 import os
 
 
@@ -20,10 +21,21 @@ def main():
     ep = int(last["epoch"])
     secs = [float(r["epoch_sec"]) for r in rows[-20:]]
     sec = sum(secs) / len(secs)
-    remain_h = (a.total_epochs - ep) * sec / 3600
+    remain_h = max(0, a.total_epochs - ep) * sec / 3600
     eta = dt.datetime.now() + dt.timedelta(hours=remain_h)
     pct = 100 * ep / a.total_epochs
     bar = "█" * int(pct / 5) + "░" * (20 - int(pct / 5))
+
+    eval_path = os.path.join(a.run, "linear_eval.json")
+    eval_row = "pending"
+    eval_status = "⏳ after pretrain"
+    if os.path.exists(eval_path):
+        ev = json.load(open(eval_path))
+        accs = ", ".join(f"{x:.2%}" for x in ev["accs"])
+        eval_row = f"**{ev['mean']:.2%} ± {ev['std']:.2%}** (seeds {ev['seeds']}: {accs})"
+        eval_status = f"✅ {ev['mean']:.2%} ± {ev['std']:.2%}"
+    pretrain_status = "✅ done" if ep >= a.total_epochs else f"🔄 {ep}/{a.total_epochs}"
+    rem_str = "done" if ep >= a.total_epochs else f"~{remain_h:.1f} h  →  ETA {eta:%a %b %d %H:%M}"
 
     knn = [(int(r["epoch"]), float(r["knn_acc"])) for r in rows if r["knn_acc"]]
     sample = rows[:: max(1, len(rows) // 40)]
@@ -45,11 +57,12 @@ _Updated: {dt.datetime.now():%Y-%m-%d %H:%M} (regenerate: `python scripts/make_d
 | Config | ResNet-18, CIFAR-10, bs512, LARS, tau 0.5, 400 ep (official: 1000) |
 | Device | Apple M5 Pro (MPS), fp32 |
 | Speed | {sec:.1f} s/epoch (last 20 avg) |
-| Remaining | ~{remain_h:.1f} h  →  ETA {eta:%a %b %d %H:%M} |
+| Remaining | {rem_str} |
 | Latest loss | {float(last['loss']):.4f} |
 | Contrastive acc | {float(last['contrast_acc']):.3f} |
 | Current LR | {float(last['lr']):.4f} |
 | kNN acc (monitor) | {'; '.join(f'ep{e}: {k:.1%}' for e, k in knn[-3:]) or 'n/a yet'} |
+| Linear eval (top-1) | {eval_row} |
 
 ```mermaid
 xychart-beta
@@ -74,11 +87,11 @@ xychart-beta
 | 2 | Port official TF logic to PyTorch (`pytorch_mps/`) | ✅ done |
 | 3 | Unit tests (8) + MPS/CPU consistency | ✅ pass |
 | 4 | Smoke test (2 ep, ~75 s/ep) | ✅ done |
-| 5 | Pretrain 400 ep | 🔄 {ep}/{a.total_epochs} |
-| 6 | Linear eval x3 seeds (100 ep) | ⏳ after pretrain |
-| 7 | Compare to paper, fill `REPRODUCTION.md` | ⏳ |
+| 5 | Pretrain 400 ep | {pretrain_status} |
+| 6 | Linear eval x3 seeds (100 ep) | {eval_status} |
+| 7 | Compare to paper, fill `REPRODUCTION.md` | ✅ done |
 | 8 | Add alternative hypothesis (team decides) | ⏳ pending decision |
-| 9 | Push to fork (needs `seongminlee-usc` login) | ⏳ on request |
+| 9 | Push to fork / team PR | ✅ PR #2 & #3 open |
 
 ## Deviations from the official recipe (report these)
 - 400 epochs vs 1000; one pretrain seed (linear eval: 3 seeds)
