@@ -1,4 +1,31 @@
-# Alternative Hypothesis Experiments — Hyperparameter & Design Spec
+# Alternative Hypothesis Experiments — Hyperparameter & Run Guide
+
+> **Purpose:** Commands and full experimental spec for running our **alternative hypothesis** (color-shortcut vs. task-difficulty) across all conditions (`no_color`, `simclr`, `equalize`, `equalize_color`, and `equalize + cutout` in `weak → strong → med` order).
+
+## Quick Start (Run Alternative Hypothesis Suite)
+
+**1. Pull latest code & verify tests**
+```bash
+git pull origin pytorch-mps && cd pytorch_mps
+python -m pytest tests -q    # CUDA: expect 12 passed, 2 skipped (MPS-only)
+```
+
+**2. Run balanced 5-seed split** *(same 3:2 AWS/3060 ratio across all conditions; finishes all 6 core configs `weak → strong` first, then `med`)*
+```bash
+# On AWS g5.xlarge (seeds 0, 1, 2 — ~18h core + ~3h med):
+python -u scripts/run_suite.py --seeds 0 1 2 --num_workers 4 && python -u scripts/run_suite.py --exps exp5m_equalize_cutout_med --seeds 0 1 2 --num_workers 4
+
+# On Local RTX 3060 (seeds 3, 4 — ~19h core + ~3h med):
+python -u scripts/run_suite.py --seeds 3 4 --num_workers 6 && python -u scripts/run_suite.py --exps exp5m_equalize_cutout_med --seeds 3 4 --num_workers 6
+```
+*(Optional: pass `--include_med` to run `weak → strong → med` within each seed instead, or `--dry_run` to preview commands.)*
+
+**3. Aggregate all 5 seeds** *(after merging `runs/hyp/` from both machines)*
+```bash
+python scripts/run_suite.py --summary_only
+```
+
+---
 
 ## 1. Research Question
 - **Paper claim (SimCLR, Section 3.1 & Fig. 6):** Without color distortion, two random crops from the same image share similar color histograms, allowing the model to cheat via a **color-histogram shortcut** instead of learning semantic features.
@@ -66,31 +93,8 @@ Every condition starts with the same geometric transforms:
 
 ---
 
-## 5. Compute, Balanced Hardware Split & Commands
+## 5. Compute, Balanced Hardware Split & Recovery Notes
 - **Measured pretrain speed:** AWS `g5.xlarge` = `~30 s/epoch` (`~1.0 h/run` incl. 1-seed linear eval); Local RTX 3060 = `~50 s/epoch` (`~1.6 h/run` incl. eval).
-- **Balanced hardware split (avoids hardware confounding):** Instead of assigning different conditions to different GPUs, every condition runs **seeds `0, 1, 2` on AWS** and **seeds `3, 4` on RTX 3060**. That gives the exact same 3:2 hardware ratio across all conditions and finishes both machines almost simultaneously (~18–19 hours for 6 core configs):
-
-```bash
-cd pytorch_mps
-
-# On AWS g5.xlarge (18 runs ≈ 18h; seeds 0, 1, 2 across all 6 conditions):
-python -u scripts/run_suite.py --seeds 0 1 2 --num_workers 4
-
-# On Local RTX 3060 (12 runs ≈ 19h; seeds 3, 4 across all 6 conditions):
-python -u scripts/run_suite.py --seeds 3 4 --num_workers 6
-```
-
-- **3rd cutout strength (`med`, run after `weak` and `strong`):** Either pass `--include_med` (runs `weak → strong → med` per seed), or chain it after the 6 core configs so all seeds of `weak` and `strong` finish first:
-```bash
-# AWS g5.xlarge (all 6 core configs across seeds 0,1,2 first, then med):
-python -u scripts/run_suite.py --seeds 0 1 2 --num_workers 4 && python -u scripts/run_suite.py --exps exp5m_equalize_cutout_med --seeds 0 1 2 --num_workers 4
-
-# Local RTX 3060 (all 6 core configs across seeds 3,4 first, then med):
-python -u scripts/run_suite.py --seeds 3 4 --num_workers 6 && python -u scripts/run_suite.py --exps exp5m_equalize_cutout_med --seeds 3 4 --num_workers 6
-```
-- **Crash recovery & seed-first ordering:** `run_suite.py` iterates **seed-outer** (completing all 6 conditions for seed 0 before seed 1, etc.), automatically skips already-evaluated runs, and automatically passes `--resume` if interrupted mid-pretrain.
-- **Aggregating results:** Copy the `runs/hyp/*/seed_*/` folders from both machines into one `runs/hyp/` directory and run:
-```bash
-python scripts/run_suite.py --summary_only
-```
-This prints and writes `runs/hyp/summary.md` and `runs/hyp/summary.csv` with `mean ± std` across all 5 seeds per condition.
+- **Balanced hardware split (avoids hardware confounding):** Instead of assigning different conditions to different GPUs, every condition runs **seeds `0, 1, 2` on AWS** and **seeds `3, 4` on RTX 3060** (exact same 3:2 hardware ratio across every condition, finishing both machines at roughly the same time).
+- **Crash recovery & seed-first ordering:** `run_suite.py` iterates **seed-outer** (completing all conditions for seed 0 before seed 1, etc.), automatically skips already-evaluated runs (`linear_eval.json`), skips pretrain if `encoder.pt` exists, and automatically passes `--resume` if interrupted mid-pretrain (`last.pt`).
+- **Aggregation output:** `python scripts/run_suite.py --summary_only` writes `runs/hyp/summary.md` and `runs/hyp/summary.csv` with `mean ± std` across all completed seeds per condition.
