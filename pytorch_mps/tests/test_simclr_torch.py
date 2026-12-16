@@ -218,3 +218,8 @@ def test_run_suite_dry_run():
     )
     assert res7.stdout.count("-m simclr_torch.pretrain") == 7
     assert res7.stdout.count("-m simclr_torch.linear_eval") == 7
+    # weak -> strong -> med ordering
+    w_i = res7.stdout.index("exp5a_equalize_cutout_weak")
+    s_i = res7.stdout.index("exp5b_equalize_cutout_strong")
+    m_i = res7.stdout.index("exp5m_equalize_cutout_med")
+    assert w_i < s_i < m_i

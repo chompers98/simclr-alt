@@ -39,7 +39,7 @@ CORE_EXPS = [
     "exp5b_equalize_cutout_strong",
 ]
 MED_EXP = "exp5m_equalize_cutout_med"
-ALL_EXPS = CORE_EXPS[:5] + [MED_EXP] + CORE_EXPS[5:]
+ALL_EXPS = CORE_EXPS + [MED_EXP]  # weak -> strong -> med order
 
 
 def resolve_exps(exps, include_med):

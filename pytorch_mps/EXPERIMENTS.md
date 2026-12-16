@@ -80,9 +80,13 @@ python -u scripts/run_suite.py --seeds 0 1 2 --num_workers 4
 python -u scripts/run_suite.py --seeds 3 4 --num_workers 6
 ```
 
-- **Optional 3rd cutout strength (`med`):** Add `--include_med` to run all 7 conditions, or run it separately afterward:
+- **3rd cutout strength (`med`, run after `weak` and `strong`):** Either pass `--include_med` (runs `weak → strong → med` per seed), or chain it after the 6 core configs so all seeds of `weak` and `strong` finish first:
 ```bash
-python -u scripts/run_suite.py --exps exp5m_equalize_cutout_med --seeds 0 1 2 --num_workers 4
+# AWS g5.xlarge (all 6 core configs across seeds 0,1,2 first, then med):
+python -u scripts/run_suite.py --seeds 0 1 2 --num_workers 4 && python -u scripts/run_suite.py --exps exp5m_equalize_cutout_med --seeds 0 1 2 --num_workers 4
+
+# Local RTX 3060 (all 6 core configs across seeds 3,4 first, then med):
+python -u scripts/run_suite.py --seeds 3 4 --num_workers 6 && python -u scripts/run_suite.py --exps exp5m_equalize_cutout_med --seeds 3 4 --num_workers 6
 ```
 - **Crash recovery & seed-first ordering:** `run_suite.py` iterates **seed-outer** (completing all 6 conditions for seed 0 before seed 1, etc.), automatically skips already-evaluated runs, and automatically passes `--resume` if interrupted mid-pretrain.
 - **Aggregating results:** Copy the `runs/hyp/*/seed_*/` folders from both machines into one `runs/hyp/` directory and run:
