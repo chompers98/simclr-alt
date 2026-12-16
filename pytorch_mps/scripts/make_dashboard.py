@@ -88,10 +88,10 @@ xychart-beta
 | 3 | Unit tests (8) + MPS/CPU consistency | ✅ pass |
 | 4 | Smoke test (2 ep, ~75 s/ep) | ✅ done |
 | 5 | Pretrain 400 ep | {pretrain_status} |
-| 6 | Linear eval x3 seeds (100 ep) | {eval_status} |
+| 6 | Linear eval x5 seeds (100 ep) | {eval_status} |
 | 7 | Compare to paper, fill `REPRODUCTION.md` | ✅ done |
-| 8 | Add alternative hypothesis (team decides) | ⏳ pending decision |
-| 9 | Push to fork / team PR | ✅ PR #2 & #3 open |
+| 8 | Add alternative hypothesis suite & configs | ✅ done (`EXPERIMENTS.md`) |
+| 9 | Push to team repo (`chompers98/simclr-alt`) | ✅ synced |
 
 ## Deviations from the official recipe (report these)
 - 400 epochs vs 1000; one pretrain seed (linear eval: 3 seeds)

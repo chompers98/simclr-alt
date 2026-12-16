@@ -34,7 +34,7 @@ scripts/run_linear_eval.sh runs/cifar10_r18_bs512_e400/encoder.pt
 - LR schedule total steps = steps_per_epoch x epochs (drop-last batches; official uses N*epochs//bs + 1).
 - Linear eval runs the frozen encoder in eval-mode BN (official TF graph keeps train-mode BN).
 - Augmentation by torchvision (PIL) instead of tf.image: jitter/crop are equivalent in spec, not bit-identical.
-- One pretrain seed; linear eval over 3 seeds.
+- One pretrain seed; linear eval over 5 seeds (`0, 1, 2, 3, 4`).
 
 ## Results (M5 Pro MPS, ResNet-18, CIFAR-10, bs=512, 400 epochs)
 
@@ -52,17 +52,19 @@ Total wall-clock time: **8.28 h** (avg **73.2 s/epoch** on Apple M5 Pro, MPS, fp
 | 400 | 10.5021 | 74.9% | 0.0000 | **87.56%** |
 
 ### Linear evaluation (`runs/cifar10_r18_bs512_e400/linear_eval.json`)
-Frozen encoder + linear head trained for 100 epochs (Nesterov SGD, `lr=0.1 * bs/256 = 0.2`, `wd=0`, `bs=512`), 3 seeds (**49m 54s** total):
+Frozen encoder + linear head trained for 100 epochs (Nesterov SGD, `lr=0.1 * bs/256 = 0.2`, `wd=0`, `bs=512`), 5 seeds (**1h 22m** total: `49m 54s` for seeds 0–2 + `32m 19s` for seeds 3–4):
 - Seed 0: **89.56%**
 - Seed 1: **89.51%**
 - Seed 2: **89.59%**
-- **Mean ± Std: `89.55% ± 0.04%`**
+- Seed 3: **89.58%**
+- Seed 4: **89.59%**
+- **Mean ± Std: `89.57% ± 0.03%`**
 
 ### Comparison with official SimCLR references
 | Setup | Backbone | Batch Size | Epochs | CIFAR-10 Linear Eval Top-1 | Source |
 |---|---|---:|---:|---:|---|
-| **Ours (PyTorch/MPS)** | ResNet-18 | 512 | 400 | **89.55% ± 0.04%** | This run (3 eval seeds, 1 pretrain seed) |
+| **Ours (PyTorch/MPS)** | ResNet-18 | 512 | 400 | **89.57% ± 0.03%** | This run (5 eval seeds, 1 pretrain seed) |
 | Official TF1 README | ResNet-18 | 512 | 1000 | ~91% | `google-research/simclr` README |
 | Official Paper (App. B.9) | ResNet-50 | 1024 | 1000 | 94.0% | Chen et al. (2020), Appendix B.9 |
 
-The ~1.45 pp gap relative to the official ResNet-18 README reference (~91%) is consistent with training for 400 epochs instead of 1000 epochs (cf. Appendix B.9, Figure B.7, showing continued gains between 400 and 1000 epochs on CIFAR-10). The ~4.45 pp gap to the paper's 94.0% headline CIFAR-10 number additionally reflects the smaller backbone (ResNet-18 vs. ResNet-50) and smaller batch size (512 vs. 1024).
+The ~1.43 pp gap relative to the official ResNet-18 README reference (~91%) is consistent with training for 400 epochs instead of 1000 epochs (cf. Appendix B.9, Figure B.7, showing continued gains between 400 and 1000 epochs on CIFAR-10). The ~4.43 pp gap to the paper's 94.0% headline CIFAR-10 number additionally reflects the smaller backbone (ResNet-18 vs. ResNet-50) and smaller batch size (512 vs. 1024).

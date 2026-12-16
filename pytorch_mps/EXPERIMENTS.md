@@ -46,13 +46,13 @@ All experiments below change **only the pretraining augmentation pipeline** whil
 | | Loss | NT-Xent (`tau=0.5`, `hidden_norm=True`) | `loss_a + loss_b` |
 | | Optimizer | LARS (`momentum=0.9`, `eeta=1e-3`, `wd=1e-4`) | BN & bias parameters excluded from WD and layer adaptation |
 | | Learning Rate | `base_lr=1.0` × linear scaling (`bs/256 = 2.0`) | 10-epoch linear warmup → cosine decay to `0` |
-| | Precision | `fp32` (no AMP) | Consistent with verified 400-ep baseline (`89.55% ± 0.04%`) |
+| | Precision | `fp32` (no AMP) | Consistent with verified 400-ep baseline (`89.57% ± 0.03%`) |
 | | **Pretrain Seeds** | **`0, 1, 2, 3, 4` (5 independent runs)** | Report `mean ± std` across pretrain seeds |
 | **Linear Eval** | Protocol | Frozen encoder (eval BN) + zero-init linear head | Identical evaluation benchmark across all conditions |
 | | Epochs / Batch Size | `100` / `512` | — |
 | | Optimizer / LR | Nesterov SGD (`momentum=0.9`, `wd=0.0`), `lr=0.1 × bs/256 = 0.2` | No warmup, cosine decay to `0` |
 | | Eval Augmentations | Train: RandomResizedCrop + Flip / Test: Raw `32×32` | Identical for all models (no equalization at eval time) |
-| | Eval Seed | 1 matched seed (`seed = pretrain_seed`) | 5 fully independent end-to-end runs (eval-only seed std is `±0.04%`) |
+| | Eval Seed | 1 matched seed (`seed = pretrain_seed`) | 5 fully independent end-to-end runs (eval-only seed std is `±0.03%`) |
 | **Runtime** | `num_workers` | AWS `g5.xlarge`: `4`, Local RTX 3060: `6` | Performance tuning only; identical math |
 
 ---
