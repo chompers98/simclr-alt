@@ -25,6 +25,14 @@ python -u scripts/run_suite.py --seeds 3 4 --num_workers 6 && python -u scripts/
 python scripts/run_suite.py --summary_only
 ```
 
+**4. Follow-up Exp 6 — Stronger color jitter (`strength=1.0`)** *(runs separately from the default suite above; auto-included by `--summary_only` once run)*
+```bash
+# AWS (seeds 0,1,2 ≈ 3h):
+python -u scripts/run_suite.py --exps exp6_simclr_color1.0 --seeds 0 1 2 --num_workers 4
+# RTX 3060 (seeds 3,4 ≈ 3.2h):
+python -u scripts/run_suite.py --exps exp6_simclr_color1.0 --seeds 3 4 --num_workers 6
+```
+
 ---
 
 ## 1. Research Question
@@ -70,8 +78,11 @@ Every condition starts with the same geometric transforms:
 | **4** | `equalize_color` | `RandomEqualize(p=1.0)` → `RandomApply(ColorJitter(0.5), p=0.8)` → `RandomGrayscale(p=0.2)` → `ToTensor()` | **Safety check** (verifies equalization itself does not destroy signal) |
 | **5a** | `equalize_cutout_weak` | `RandomEqualize(p=1.0)` → `ToTensor()` → `RandomErasing(p=0.8, scale=(0.05, 0.20), ratio=(0.5, 2.0), value=0.5)` | Non-color task difficulty (weak: 5–20% area masked) |
 | **5b** | `equalize_cutout_strong` | `RandomEqualize(p=1.0)` → `ToTensor()` → `RandomErasing(p=0.8, scale=(0.25, 0.50), ratio=(0.5, 2.0), value=0.5)` | Non-color task difficulty (strong: 25–50% area masked) |
+| **6** | `simclr` (`exp6_simclr_color1.0.yaml`) | `RandomApply(ColorJitter(1.0), p=0.8)` → `RandomGrayscale(p=0.2)` → `ToTensor()` | **Follow-up:** tests whether stronger color distortion (`1.0` vs `0.5`) further helps via higher task difficulty |
 
 > **Optional 3rd (medium) cutout strength:** `configs/hyp/exp5m_equalize_cutout_med.yaml` (`aug: equalize_cutout_med`, `scale=(0.15, 0.35)`) is pre-configured and can be included at any time via `--include_med` or `--exps exp5m_equalize_cutout_med`. You can also pass custom `cutout_p` / `cutout_scale` / `cutout_ratio` / `cutout_value` keys in any YAML config using `aug: equalize_cutout`.
+>
+> **Isolation of Exp 6:** `exp6_simclr_color1.0` is **never** executed by default or with `--include_med`; it runs only when explicitly passed via `--exps exp6_simclr_color1.0` and is automatically included by `--summary_only` once present in `runs/hyp/`.
 
 ### Key Implementation Details
 - **`RandomEqualize(p=1.0)` right after crop:** PyTorch's default is `p=0.5`, which leaves the shortcut intact on 25% of pairs and creates asymmetric pairs on 50%. Applying `p=1.0` after cropping equalizes each crop's per-channel histogram deterministically. *(Note: Baseline #2 does not use equalize, so existing #2 runs remain valid.)*

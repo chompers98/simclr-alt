@@ -184,19 +184,26 @@ def test_hyp_configs_share_identical_fixed_hyperparameters():
     import yaml
 
     cfg_dir = os.path.join(os.path.dirname(__file__), "..", "configs", "hyp")
-    paths = sorted(glob.glob(os.path.join(cfg_dir, "*.yaml")))
-    assert len(paths) == 7
+    core_paths = sorted(p for p in glob.glob(os.path.join(cfg_dir, "*.yaml"))
+                        if not os.path.basename(p).startswith("exp6_"))
+    assert len(core_paths) == 7
     shared_keys = [
         "image_size", "batch_size", "epochs", "learning_rate",
         "learning_rate_scaling", "warmup_epochs", "weight_decay", "momentum",
         "temperature", "hidden_norm", "proj_out_dim", "num_proj_layers",
-        "color_jitter_strength", "use_blur", "knn_every",
+        "use_blur", "knn_every",
     ]
-    cfgs = [yaml.safe_load(open(p)) for p in paths]
+    cfgs = [yaml.safe_load(open(p)) for p in core_paths]
     ref = {k: cfgs[0][k] for k in shared_keys}
-    for p, c in zip(paths, cfgs):
+    for p, c in zip(core_paths, cfgs):
         assert {k: c[k] for k in shared_keys} == ref, f"Mismatch in {p}"
+        assert c["color_jitter_strength"] == 0.5, f"Unexpected color_jitter in {p}"
         assert c["aug"] in augment.AUGMENTATIONS
+
+    # Optional follow-up: identical fixed hyperparameters except color_jitter_strength=1.0
+    exp6 = yaml.safe_load(open(os.path.join(cfg_dir, "exp6_simclr_color1.0.yaml")))
+    assert {k: exp6[k] for k in shared_keys} == ref
+    assert exp6["aug"] == "simclr" and exp6["color_jitter_strength"] == 1.0
 
 
 def test_run_suite_dry_run():
@@ -223,3 +230,12 @@ def test_run_suite_dry_run():
     s_i = res7.stdout.index("exp5b_equalize_cutout_strong")
     m_i = res7.stdout.index("exp5m_equalize_cutout_med")
     assert w_i < s_i < m_i
+    assert "exp6_simclr_color1.0" not in res7.stdout
+
+    res6_extra = subprocess.run(
+        [sys.executable, "scripts/run_suite.py", "--exps", "exp6_simclr_color1.0",
+         "--seeds", "0", "--dry_run"],
+        cwd=root, capture_output=True, text=True, check=True,
+    )
+    assert res6_extra.stdout.count("-m simclr_torch.pretrain") == 1
+    assert res6_extra.stdout.count("-m simclr_torch.linear_eval") == 1

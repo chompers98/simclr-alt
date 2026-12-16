@@ -40,6 +40,7 @@ CORE_EXPS = [
 ]
 MED_EXP = "exp5m_equalize_cutout_med"
 ALL_EXPS = CORE_EXPS + [MED_EXP]  # weak -> strong -> med order
+EXTRA_EXPS = ["exp6_simclr_color1.0"]  # follow-up runs kept separate from default suite
 
 
 def resolve_exps(exps, include_med):
@@ -130,7 +131,12 @@ def main():
 
     exps = resolve_exps(a.exps, a.include_med)
     if a.summary_only:
-        summarize(a.runs_root, ALL_EXPS if not a.exps else exps)
+        if a.exps:
+            sum_exps = exps
+        else:
+            extras = [e for e in EXTRA_EXPS if os.path.isdir(os.path.join(a.runs_root, e))]
+            sum_exps = ALL_EXPS + extras
+        summarize(a.runs_root, sum_exps)
         return
 
     py = sys.executable

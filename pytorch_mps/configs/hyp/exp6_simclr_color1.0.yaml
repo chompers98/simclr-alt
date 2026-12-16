@@ -1,0 +1,22 @@
+# Exp 6 (follow-up): Official SimCLR with stronger color jitter (strength=1.0 vs 0.5).
+seed: 0
+device: auto
+data_dir: data
+aug: simclr
+color_jitter_strength: 1.0
+use_blur: false
+image_size: 32
+batch_size: 512
+epochs: 100
+learning_rate: 1.0
+learning_rate_scaling: linear
+warmup_epochs: 10
+weight_decay: 1.0e-4
+momentum: 0.9
+temperature: 0.5
+hidden_norm: true
+proj_out_dim: 128
+num_proj_layers: 3
+num_workers: 6
+knn_every: 10
+out_dir: runs/hyp/exp6_simclr_color1.0/seed_0
