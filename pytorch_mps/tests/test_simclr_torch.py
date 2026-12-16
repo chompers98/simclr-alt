@@ -127,3 +127,94 @@ def test_mps_train_steps_no_nan_and_loss_decreases():
         losses.append(loss.item())
     assert all(math.isfinite(l) for l in losses)
     assert losses[-1] < losses[0]
+
+
+def test_hypothesis_augmentations_shape_and_range():
+    from PIL import Image
+    rng = np.random.default_rng(0)
+    img = Image.fromarray(rng.integers(0, 256, (32, 32, 3), dtype=np.uint8))
+    names = [
+        "no_color", "simclr", "equalize", "equalize_color",
+        "equalize_cutout", "equalize_cutout_weak", "equalize_cutout_med",
+        "equalize_cutout_strong",
+    ]
+    for name in names:
+        tf = augment.build_augmentation(name, size=32, color_jitter_strength=0.5)
+        out = tf(img)
+        assert out.shape == (3, 32, 32), name
+        assert 0.0 <= out.min().item() and out.max().item() <= 1.0, name
+
+
+def test_no_color_preserves_solid_rgb():
+    from PIL import Image
+    arr = np.full((32, 32, 3), [200, 100, 50], dtype=np.uint8)
+    tf = augment.build_augmentation("no_color", size=32)
+    out = tf(Image.fromarray(arr))
+    expected = torch.tensor([200, 100, 50], dtype=torch.float32)[:, None, None] / 255.0
+    assert torch.allclose(out, expected, atol=1e-2)
+
+
+def test_equalize_is_deterministic_p1():
+    from PIL import Image
+    # Low-contrast gradient spanning [100, 131]; equalize(p=1.0) must always stretch range.
+    grad = np.linspace(100, 131, 32, dtype=np.uint8)[None, :, None]
+    arr = np.broadcast_to(grad, (32, 32, 3)).copy()
+    img = Image.fromarray(arr)
+    tf = augment.build_augmentation("equalize", size=32)
+    for _ in range(10):
+        out = tf(img)
+        assert (out.max() - out.min()).item() > 0.8
+
+
+def test_cutout_strength_ordering_and_fill_value():
+    from PIL import Image
+    rng = np.random.default_rng(1)
+    img = Image.fromarray(rng.integers(0, 256, (32, 32, 3), dtype=np.uint8))
+    weak = augment.build_augmentation("equalize_cutout_weak", size=32, cutout_p=1.0)
+    strong = augment.build_augmentation("equalize_cutout_strong", size=32, cutout_p=1.0)
+    torch.manual_seed(0)
+    w_frac = np.mean([(weak(img) == 0.5).all(dim=0).float().mean().item() for _ in range(40)])
+    s_frac = np.mean([(strong(img) == 0.5).all(dim=0).float().mean().item() for _ in range(40)])
+    assert 0.04 < w_frac < s_frac < 0.55
+
+
+def test_hyp_configs_share_identical_fixed_hyperparameters():
+    import glob
+    import os
+    import yaml
+
+    cfg_dir = os.path.join(os.path.dirname(__file__), "..", "configs", "hyp")
+    paths = sorted(glob.glob(os.path.join(cfg_dir, "*.yaml")))
+    assert len(paths) == 7
+    shared_keys = [
+        "image_size", "batch_size", "epochs", "learning_rate",
+        "learning_rate_scaling", "warmup_epochs", "weight_decay", "momentum",
+        "temperature", "hidden_norm", "proj_out_dim", "num_proj_layers",
+        "color_jitter_strength", "use_blur", "knn_every",
+    ]
+    cfgs = [yaml.safe_load(open(p)) for p in paths]
+    ref = {k: cfgs[0][k] for k in shared_keys}
+    for p, c in zip(paths, cfgs):
+        assert {k: c[k] for k in shared_keys} == ref, f"Mismatch in {p}"
+        assert c["aug"] in augment.AUGMENTATIONS
+
+
+def test_run_suite_dry_run():
+    import os
+    import subprocess
+    import sys
+
+    root = os.path.join(os.path.dirname(__file__), "..")
+    res6 = subprocess.run(
+        [sys.executable, "scripts/run_suite.py", "--seeds", "0", "--dry_run"],
+        cwd=root, capture_output=True, text=True, check=True,
+    )
+    assert res6.stdout.count("-m simclr_torch.pretrain") == 6
+    assert res6.stdout.count("-m simclr_torch.linear_eval") == 6
+
+    res7 = subprocess.run(
+        [sys.executable, "scripts/run_suite.py", "--seeds", "0", "--include_med", "--dry_run"],
+        cwd=root, capture_output=True, text=True, check=True,
+    )
+    assert res7.stdout.count("-m simclr_torch.pretrain") == 7
+    assert res7.stdout.count("-m simclr_torch.linear_eval") == 7
