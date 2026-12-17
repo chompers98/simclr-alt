@@ -1,0 +1,24 @@
+{
+  "seeds": [
+    3
+  ],
+  "accs": [
+    0.7332
+  ],
+  "mean": 0.7332,
+  "std": 0.0,
+  "args": {
+    "ckpt": "runs/hyp\\exp5a_equalize_cutout_weak\\seed_3\\encoder.pt",
+    "seeds": [
+      3
+    ],
+    "epochs": 100,
+    "batch_size": 512,
+    "lr": 0.1,
+    "weight_decay": 0.0,
+    "num_workers": 6,
+    "data_dir": "data",
+    "device": "auto",
+    "out": null
+  }
+}
