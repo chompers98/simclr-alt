@@ -1,7 +1,7 @@
 .venv/
 pytorch_mps/data/
-pytorch_mps/runs/
 __pycache__/
 .pytest_cache/
 *.pt
 pytorch_mps/STATUS.md
+

@@ -1,0 +1,30 @@
+{
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "accs": [
+    0.8285,
+    0.8277,
+    0.8281
+  ],
+  "mean": 0.8281000000000001,
+  "std": 0.00040000000000001146,
+  "args": {
+    "ckpt": "runs/baseline_e100/encoder.pt",
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "epochs": 100,
+    "batch_size": 512,
+    "lr": 0.1,
+    "weight_decay": 0.0,
+    "num_workers": 4,
+    "data_dir": "data",
+    "device": "auto",
+    "out": null
+  }
+}
