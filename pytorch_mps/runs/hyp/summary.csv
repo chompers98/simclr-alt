@@ -1,7 +1,2 @@
 experiment,n_seeds,seeds,linear_eval_mean,linear_eval_std,final_knn_mean,final_loss_mean
-exp1_no_color,3,"0,1,2",0.626767,0.000666,0.517267,10.272307
-exp2_simclr,3,"0,1,2",0.827933,0.002967,0.791400,10.696310
-exp3_equalize,3,"0,1,2",0.753900,0.003118,0.686100,10.551279
-exp4_equalize_color,3,"0,1,2",0.809567,0.001888,0.770300,10.860284
-exp5a_equalize_cutout_weak,3,"0,1,2",0.737533,0.001790,0.667933,10.630854
-exp5b_equalize_cutout_strong,3,"0,1,2",0.677167,0.004549,0.586333,10.804663
+exp6_simclr_color1.0,4,"0,1,2,3",0.824475,0.004080,0.790225,10.815588
