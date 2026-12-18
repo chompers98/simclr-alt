@@ -1,0 +1,24 @@
+# Exp 7: crop and flip, then add Gaussian noise shared across RGB.
+seed: 0
+device: auto
+data_dir: data
+aug: gaussian_noise
+noise_p: 0.8
+noise_std: 0.10  # Pixel units on [0, 1], before clipping.
+color_jitter_strength: 0.5
+use_blur: false
+image_size: 32
+batch_size: 512
+epochs: 100
+learning_rate: 1.0
+learning_rate_scaling: linear
+warmup_epochs: 10
+weight_decay: 1.0e-4
+momentum: 0.9
+temperature: 0.5
+hidden_norm: true
+proj_out_dim: 128
+num_proj_layers: 3
+num_workers: 6
+knn_every: 10
+out_dir: runs/hyp/exp7_gaussian_noise/seed_0

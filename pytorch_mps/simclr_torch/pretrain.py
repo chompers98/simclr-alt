@@ -64,8 +64,8 @@ def main():
     bs = cfg["batch_size"]
     x_tr, y_tr = load_cifar10(cfg["data_dir"], train=True)
     x_te, y_te = load_cifar10(cfg["data_dir"], train=False)
-    extra_aug = {k: cfg[k] for k in ("cutout_p", "cutout_scale", "cutout_ratio", "cutout_value")
-                 if k in cfg}
+    aug_keys = ("cutout_p", "cutout_scale", "cutout_ratio", "cutout_value", "noise_p", "noise_std")
+    extra_aug = {k: cfg[k] for k in aug_keys if k in cfg}
     tf = augment.build_augmentation(
         cfg["aug"], size=cfg["image_size"],
         color_jitter_strength=cfg["color_jitter_strength"], use_blur=cfg["use_blur"],
