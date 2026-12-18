@@ -85,7 +85,7 @@ Every condition starts with the same geometric transforms:
 |---|---|---|---|
 | **1** | `no_color` | *(none)* → `ToTensor()` | Lower baseline with color shortcut intact |
 | **2** | `simclr` | `RandomApply(ColorJitter(0.5), p=0.8)` → `RandomGrayscale(p=0.2)` → `ToTensor()` | **Paper baseline** *(unchanged from verified implementation)* |
-| **3** | `equalize` | `RandomEqualize(p=1.0)` → `ToTensor()` | Removes per-channel color histogram shortcut |
+| **3** | `equalize` | `RandomEqualize(p=1.0)` → `ToTensor()` | Tests whether reducing per-channel histogram differences improves representations |
 | **4** | `equalize_color` | `RandomEqualize(p=1.0)` → `RandomApply(ColorJitter(0.5), p=0.8)` → `RandomGrayscale(p=0.2)` → `ToTensor()` | **Safety check** (verifies equalization itself does not destroy signal) |
 | **5a** | `equalize_cutout_weak` | `RandomEqualize(p=1.0)` → `ToTensor()` → `RandomErasing(p=0.8, scale=(0.05, 0.20), ratio=(0.5, 2.0), value=0.5)` | Non-color task difficulty (weak: 5–20% area masked) |
 | **5b** | `equalize_cutout_strong` | `RandomEqualize(p=1.0)` → `ToTensor()` → `RandomErasing(p=0.8, scale=(0.25, 0.50), ratio=(0.5, 2.0), value=0.5)` | Non-color task difficulty (strong: 25–50% area masked) |
@@ -104,6 +104,30 @@ Every condition starts with the same geometric transforms:
 - **Linear evaluation consistency:** All models are evaluated on identical standard CIFAR-10 inputs (without equalization) so test accuracy measures representation quality on the same task. *(If #3 drops relative to #4, potential input-distribution / BN shift between equalized pretraining and raw evaluation will be noted in Discussion/Limitations.)*
 
 ---
+
+### Color histogram shortcut check
+
+Run `python scripts/check_shortcut.py` from `pytorch_mps/` with CIFAR-10 available under `data/`. This writes [the results](runs/hyp/shortcut_check.csv) for every configuration without training a model. To check selected augmentations separately, use
+
+```bash
+python scripts/check_shortcut.py --exps exp1_no_color exp3_equalize --out runs/hyp/crop_vs_equalize.csv
+```
+
+We sampled 1,000 distinct CIFAR-10 test images without replacement (seed 0) and drew two independent views per image. Each condition used the same images, crop coordinates and flips. For each of the 2,000 views, we selected the other view with minimum Hellinger distance between normalized color histograms. A match counts only if both views came from the same source image. Tied nearest neighbors split credit equally. No class labels, spatial coordinates or encoder features enter the match.
+
+| Pretraining augmentation | Separate R, G, B histograms (32 bins each) | Joint RGB histogram (8 × 8 × 8 bins) |
+|---|---:|---:|
+| Random match among 1,999 candidates | 0.05% | 0.05% |
+| Crop and flip | 58.40% | 79.55% |
+| SimCLR color distortion (s = 0.5) | 5.20% | 8.60% |
+| Equalization | 0.85% | 30.25% |
+| Equalization + color distortion | 0.20% | 1.30% |
+
+The joint histogram counts which red, green and blue intensities occur together at a pixel. Equalization substantially reduced retrieval from individual channels, yet the joint histogram still identified the correct partner for 605 of 2,000 queries. These results show that color information remains available after equalization. Whether a trained encoder uses it is a separate question.
+
+The CSV stores rates as fractions. `pooled_top1` is the measure above. `cross_view_top1` restricts each query to the 1,000 views in the opposite set and averages both directions (chance 0.10%). Both measures use the same two views per image.
+
+Run `python scripts/plot_shortcut.py` to generate Figure 5 from the pooled results. The script writes captioned and uncaptioned PDFs and 300 dpi PNGs to `figures/`.
 
 ## 4. Discriminating Prediction Table
 
