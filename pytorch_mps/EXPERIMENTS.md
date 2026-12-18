@@ -33,16 +33,16 @@ python -u scripts/run_suite.py --exps exp6_simclr_color1.0 --seeds 0 1 2 --num_w
 python -u scripts/run_suite.py --exps exp6_simclr_color1.0 --seeds 3 4 --num_workers 6
 ```
 
-**5. Follow-up Exp 7 — Standalone Gaussian noise**
+**5. Follow-up Exp 7 — Histogram equalization followed by Gaussian noise**
 
 ```bash
 # AWS
-python -u scripts/run_suite.py --exps exp7_gaussian_noise --seeds 0 1 2 --num_workers 4
+python -u scripts/run_suite.py --exps exp7_equalize_gaussian_noise --seeds 0 1 2 --num_workers 4
 # Local RTX 3060
-python -u scripts/run_suite.py --exps exp7_gaussian_noise --seeds 3 4 --num_workers 6
+python -u scripts/run_suite.py --exps exp7_equalize_gaussian_noise --seeds 3 4 --num_workers 6
 ```
 
-For a single machine, run `python -u scripts/run_suite.py --exps exp7_gaussian_noise` for all five seeds. Add `--dry_run` to preview. After merging the results, run `python scripts/run_suite.py --summary_only` and `python scripts/plot_hypothesis.py`. Figure 3 includes Exp 7 next to the crop-and-flip baseline once all five matched linear evaluations are complete. Figure 4 covers only treatments that use equalization.
+For a single machine, run `python -u scripts/run_suite.py --exps exp7_equalize_gaussian_noise` for all five seeds. Add `--dry_run` to preview. After merging the results, run `python scripts/run_suite.py --summary_only` and `python scripts/plot_hypothesis.py`. Figures 3 and 4 include Exp 7 once all five matched linear evaluations are complete.
 
 ---
 
@@ -90,7 +90,7 @@ Every condition starts with the same geometric transforms:
 | **5a** | `equalize_cutout_weak` | `RandomEqualize(p=1.0)` → `ToTensor()` → `RandomErasing(p=0.8, scale=(0.05, 0.20), ratio=(0.5, 2.0), value=0.5)` | Non-color task difficulty (weak: 5–20% area masked) |
 | **5b** | `equalize_cutout_strong` | `RandomEqualize(p=1.0)` → `ToTensor()` → `RandomErasing(p=0.8, scale=(0.25, 0.50), ratio=(0.5, 2.0), value=0.5)` | Non-color task difficulty (strong: 25–50% area masked) |
 | **6** | `simclr` (`exp6_simclr_color1.0.yaml`) | `RandomApply(ColorJitter(1.0), p=0.8)` → `RandomGrayscale(p=0.2)` → `ToTensor()` | **Follow-up:** tests whether stronger color distortion (`1.0` vs `0.5`) further helps via higher task difficulty |
-| **7** | `gaussian_noise` | `ToTensor()` → Gaussian noise with probability 0.8 and standard deviation 0.10 | Adds noise directly to the crop-and-flip baseline (#1). Compare with color distortion (#2) and histogram equalization (#3) as separate treatments. |
+| **7** | `equalize_gaussian_noise` | `RandomEqualize(p=1.0)` → `ToTensor()` → Gaussian noise with probability 0.8 and standard deviation 0.10 | Compare with equalization alone (#3) to measure the effect of noise. Cutout (#5) uses the same baseline. |
 
 > **Optional 3rd (medium) cutout strength:** `configs/hyp/exp5m_equalize_cutout_med.yaml` (`aug: equalize_cutout_med`, `scale=(0.15, 0.35)`) is pre-configured and can be included at any time via `--include_med` or `--exps exp5m_equalize_cutout_med`. You can also pass custom `cutout_p` / `cutout_scale` / `cutout_ratio` / `cutout_value` keys in any YAML config using `aug: equalize_cutout`.
 >
@@ -114,7 +114,7 @@ Every condition starts with the same geometric transforms:
 | **3 (`equalize`)** | **High (close to #2)** | **Low (near #1 or slight gain)** |
 | **4 (`equalize_color`)** | High (close to #2 — safety check) | High (close to #2 — safety check) |
 | **5a / 5b (`equalize + cutout`)** | Similar to #3 (or drops if over-masked) | **Rises substantially over #3 toward #2** |
-| **7 (`gaussian_noise`)** | Limited gain over #1 if noisy crops retain the color shortcut | Improves over #1 if noise makes matching harder while preserving useful image content |
+| **7 (`equalize_gaussian_noise`)** | Limited gain over #3 if equalization already disrupted the shortcut | Improves over #3 if noise makes matching harder while preserving useful image content |
 
 ---
 

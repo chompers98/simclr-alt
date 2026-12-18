@@ -37,7 +37,6 @@ class Condition:
 
 
 CROP = Condition("exp1_no_color", "Crop + flip only", GRAY)
-NOISE = Condition("exp7_gaussian_noise", "Gaussian noise only", "#9b3276")
 SIMCLR = Condition("exp2_simclr", "SimCLR (s = 0.5)", BLUE)
 STRONG_COLOR = Condition("exp6_simclr_color1.0", "SimCLR (s = 1.0)", BLUE)
 EQ = Condition("exp3_equalize", "Equalize only", TEAL, "Equalize only")
@@ -49,7 +48,9 @@ MEDIUM = Condition("exp5m_equalize_cutout_med", "Equalize + medium cutout", "#81
                    "+ Medium cutout", "D", ":")
 STRONG = Condition("exp5b_equalize_cutout_strong", "Equalize + strong cutout", "#bd4025",
                    "+ Strong cutout", "v", "-.")
-CONDITIONS = (CROP, NOISE, SIMCLR, STRONG_COLOR, EQ, COLOR, WEAK, MEDIUM, STRONG)
+NOISE = Condition("exp7_equalize_gaussian_noise", "Equalize + Gaussian noise", "#9b3276",
+                  "+ Gaussian noise", "P", "--")
+CONDITIONS = (CROP, SIMCLR, STRONG_COLOR, EQ, COLOR, WEAK, MEDIUM, STRONG, NOISE)
 
 
 @dataclass

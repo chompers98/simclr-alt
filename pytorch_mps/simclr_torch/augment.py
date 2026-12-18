@@ -16,7 +16,7 @@ Alternative-hypothesis conditions (color-shortcut vs. task-difficulty):
      equalize_cutout_med    : Crop + Flip + Equalize(p=1.0) + RandomErasing(scale 0.15-0.35) [optional]
      equalize_cutout_strong : Crop + Flip + Equalize(p=1.0) + RandomErasing(scale 0.25-0.50)
      equalize_cutout        : Parametric version controlled by cutout_* config keys
-  7. gaussian_noise         : Crop + Flip + additive Gaussian noise shared across RGB
+  7. equalize_gaussian_noise: Crop + Flip + Equalize(p=1.0) + Gaussian noise shared across RGB
 """
 import math
 from functools import partial
@@ -97,15 +97,14 @@ def _add_gaussian_noise(image, std):
     return (image + noise).clamp(0, 1)
 
 
-def gaussian_noise_pretrain(size=32, noise_p=0.8, noise_std=0.10, **_):
-    """Exp 7: add noise independently to each crop without color transforms."""
+def equalize_gaussian_noise_pretrain(size=32, noise_p=0.8, noise_std=0.10, **_):
+    """Exp 7: start with the Exp 3 equalized tensor, then sample noise per view."""
     if not 0 <= noise_p <= 1:
         raise ValueError("noise_p must be in [0, 1]")
     if not math.isfinite(noise_std) or noise_std < 0:
         raise ValueError("noise_std must be finite and nonnegative")
     return T.Compose([
-        *_base_geo(size),
-        T.ToTensor(),
+        equalize_pretrain(size),
         T.RandomApply([partial(_add_gaussian_noise, std=noise_std)], p=noise_p),
     ])
 
@@ -123,7 +122,7 @@ AUGMENTATIONS = {
     "simclr": simclr_pretrain,
     "equalize": equalize_pretrain,
     "equalize_color": equalize_color_pretrain,
-    "gaussian_noise": gaussian_noise_pretrain,
+    "equalize_gaussian_noise": equalize_gaussian_noise_pretrain,
     "equalize_cutout": equalize_cutout_pretrain,
     "equalize_cutout_weak": partial(equalize_cutout_pretrain, cutout_scale=(0.05, 0.20)),
     "equalize_cutout_med": partial(equalize_cutout_pretrain, cutout_scale=(0.15, 0.35)),

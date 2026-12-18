@@ -14,7 +14,7 @@ Examples (run from pytorch_mps/):
   python -u scripts/run_suite.py --seeds 0 1 2 --num_workers 4 --include_med
 
   # Run a subset of experiments or preview commands:
-  python -u scripts/run_suite.py --exps exp7_gaussian_noise
+  python -u scripts/run_suite.py --exps exp7_equalize_gaussian_noise
   python -u scripts/run_suite.py --exps exp5a_equalize_cutout_weak exp5b_equalize_cutout_strong --seeds 0 1 2
   python -u scripts/run_suite.py --seeds 0 1 2 --dry_run
 
@@ -41,7 +41,7 @@ CORE_EXPS = [
 ]
 MED_EXP = "exp5m_equalize_cutout_med"
 ALL_EXPS = CORE_EXPS + [MED_EXP]  # weak -> strong -> med order
-EXTRA_EXPS = ["exp6_simclr_color1.0", "exp7_gaussian_noise"]
+EXTRA_EXPS = ["exp6_simclr_color1.0", "exp7_equalize_gaussian_noise"]
 
 
 def resolve_exps(exps, include_med):

@@ -136,7 +136,7 @@ def test_hypothesis_augmentations_shape_and_range():
     names = [
         "no_color", "simclr", "equalize", "equalize_color",
         "equalize_cutout", "equalize_cutout_weak", "equalize_cutout_med",
-        "equalize_cutout_strong", "gaussian_noise",
+        "equalize_cutout_strong", "equalize_gaussian_noise",
     ]
     for name in names:
         tf = augment.build_augmentation(name, size=32, color_jitter_strength=0.5)
@@ -182,7 +182,7 @@ def test_gaussian_noise_is_independent_per_view_and_shared_across_rgb():
     from PIL import Image
 
     img = Image.new("RGB", (32, 32), (128, 128, 128))
-    tf = augment.build_augmentation("gaussian_noise", noise_p=1, noise_std=0.05)
+    tf = augment.build_augmentation("equalize_gaussian_noise", noise_p=1, noise_std=0.05)
     torch.manual_seed(7)
     a, b = tf(img), tf(img)
     torch.manual_seed(7)
@@ -191,21 +191,21 @@ def test_gaussian_noise_is_independent_per_view_and_shared_across_rgb():
     assert torch.equal(a, a[:1].expand_as(a))
     assert a.mean().item() == pytest.approx(128 / 255, abs=0.01)
     assert a.std().item() == pytest.approx(0.05, abs=0.005)
-    noisy = augment.build_augmentation("gaussian_noise", noise_p=1, noise_std=2)
+    noisy = augment.build_augmentation("equalize_gaussian_noise", noise_p=1, noise_std=2)
     clipped = noisy(img)
     assert clipped.min() == 0 and clipped.max() == 1
 
 
-def test_gaussian_noise_disabled_matches_crop_and_flip():
+def test_gaussian_noise_disabled_matches_equalization():
     from PIL import Image
 
-    # Equalization would stretch this narrow range and fail the comparison.
+    # Use a narrow range so skipping equalization would fail the comparison.
     img = Image.fromarray(np.random.default_rng(7).integers(100, 132, (32, 32, 3), dtype=np.uint8))
     torch.manual_seed(3)
-    reference = augment.build_augmentation("no_color")(img)
+    reference = augment.build_augmentation("equalize")(img)
     for kwargs in ({"noise_p": 0}, {"noise_p": 1, "noise_std": 0}):
         torch.manual_seed(3)
-        tf = augment.build_augmentation("gaussian_noise", **kwargs)
+        tf = augment.build_augmentation("equalize_gaussian_noise", **kwargs)
         assert torch.equal(tf(img), reference)
 
 
@@ -213,7 +213,7 @@ def test_gaussian_noise_disabled_matches_crop_and_flip():
                                     {"noise_std": float("nan")}])
 def test_gaussian_noise_invalid_parameters(kwargs):
     with pytest.raises(ValueError):
-        augment.build_augmentation("gaussian_noise", **kwargs)
+        augment.build_augmentation("equalize_gaussian_noise", **kwargs)
 
 
 def test_hyp_configs_share_identical_fixed_hyperparameters():
@@ -246,9 +246,9 @@ def test_hyp_configs_share_identical_fixed_hyperparameters():
     assert {k: exp6[k] for k in shared_keys} == ref
     assert exp6["aug"] == "simclr" and exp6["color_jitter_strength"] == 1.0
 
-    exp7 = yaml.safe_load(open(os.path.join(cfg_dir, "exp7_gaussian_noise.yaml")))
+    exp7 = yaml.safe_load(open(os.path.join(cfg_dir, "exp7_equalize_gaussian_noise.yaml")))
     assert {k: exp7[k] for k in shared_keys} == ref
-    assert exp7["aug"] == "gaussian_noise"
+    assert exp7["aug"] == "equalize_gaussian_noise"
     assert exp7["noise_p"] == 0.8 and exp7["noise_std"] == 0.10
 
 
@@ -279,9 +279,9 @@ def test_run_suite_dry_run(tmp_path):
     m_i = res7.stdout.index("exp5m_equalize_cutout_med")
     assert w_i < s_i < m_i
     assert "exp6_simclr_color1.0" not in res7.stdout
-    assert "exp7_gaussian_noise" not in res7.stdout
+    assert "exp7_equalize_gaussian_noise" not in res7.stdout
 
-    for exp in ("exp6_simclr_color1.0", "exp7_gaussian_noise"):
+    for exp in ("exp6_simclr_color1.0", "exp7_equalize_gaussian_noise"):
         extra = subprocess.run(
             [sys.executable, "scripts/run_suite.py", "--runs_root", str(tmp_path),
              "--exps", exp, "--seeds", "0", "--dry_run"],
@@ -296,7 +296,7 @@ def test_noise_summary_includes_only_finished_seeds(tmp_path):
     import csv
     from scripts import run_suite
 
-    name = "exp7_gaussian_noise"
+    name = "exp7_equalize_gaussian_noise"
     assert name not in run_suite.summary_exps(tmp_path)
     complete = tmp_path / name / "seed_0"
     complete.mkdir(parents=True)
