@@ -136,7 +136,7 @@ def test_hypothesis_augmentations_shape_and_range():
     names = [
         "no_color", "simclr", "equalize", "equalize_color",
         "equalize_cutout", "equalize_cutout_weak", "equalize_cutout_med",
-        "equalize_cutout_strong",
+        "equalize_cutout_strong", "gaussian_noise",
     ]
     for name in names:
         tf = augment.build_augmentation(name, size=32, color_jitter_strength=0.5)
@@ -178,15 +178,56 @@ def test_cutout_strength_ordering_and_fill_value():
     assert 0.04 < w_frac < s_frac < 0.55
 
 
+def test_gaussian_noise_is_independent_per_view_and_shared_across_rgb():
+    from PIL import Image
+
+    img = Image.new("RGB", (32, 32), (128, 128, 128))
+    tf = augment.build_augmentation("gaussian_noise", noise_p=1, noise_std=0.05)
+    torch.manual_seed(7)
+    a, b = tf(img), tf(img)
+    torch.manual_seed(7)
+    assert torch.equal(a, tf(img))
+    assert not torch.equal(a, b)
+    assert torch.equal(a, a[:1].expand_as(a))
+    assert a.mean().item() == pytest.approx(128 / 255, abs=0.01)
+    assert a.std().item() == pytest.approx(0.05, abs=0.005)
+    noisy = augment.build_augmentation("gaussian_noise", noise_p=1, noise_std=2)
+    clipped = noisy(img)
+    assert clipped.min() == 0 and clipped.max() == 1
+
+
+def test_gaussian_noise_disabled_matches_crop_and_flip():
+    from PIL import Image
+
+    # Equalization would stretch this narrow range and fail the comparison.
+    img = Image.fromarray(np.random.default_rng(7).integers(100, 132, (32, 32, 3), dtype=np.uint8))
+    torch.manual_seed(3)
+    reference = augment.build_augmentation("no_color")(img)
+    for kwargs in ({"noise_p": 0}, {"noise_p": 1, "noise_std": 0}):
+        torch.manual_seed(3)
+        tf = augment.build_augmentation("gaussian_noise", **kwargs)
+        assert torch.equal(tf(img), reference)
+
+
+@pytest.mark.parametrize("kwargs", [{"noise_p": -0.1}, {"noise_p": 1.1}, {"noise_std": -1},
+                                    {"noise_std": float("nan")}])
+def test_gaussian_noise_invalid_parameters(kwargs):
+    with pytest.raises(ValueError):
+        augment.build_augmentation("gaussian_noise", **kwargs)
+
+
 def test_hyp_configs_share_identical_fixed_hyperparameters():
     import glob
     import os
     import yaml
 
     cfg_dir = os.path.join(os.path.dirname(__file__), "..", "configs", "hyp")
-    core_paths = sorted(p for p in glob.glob(os.path.join(cfg_dir, "*.yaml"))
-                        if not os.path.basename(p).startswith("exp6_"))
+    from scripts.run_suite import ALL_EXPS, EXTRA_EXPS
+    core_paths = [os.path.join(cfg_dir, name + ".yaml") for name in ALL_EXPS]
     assert len(core_paths) == 7
+    assert set(glob.glob(os.path.join(cfg_dir, "*.yaml"))) == {
+        os.path.join(cfg_dir, name + ".yaml") for name in ALL_EXPS + EXTRA_EXPS
+    }
     shared_keys = [
         "image_size", "batch_size", "epochs", "learning_rate",
         "learning_rate_scaling", "warmup_epochs", "weight_decay", "momentum",
@@ -205,22 +246,29 @@ def test_hyp_configs_share_identical_fixed_hyperparameters():
     assert {k: exp6[k] for k in shared_keys} == ref
     assert exp6["aug"] == "simclr" and exp6["color_jitter_strength"] == 1.0
 
+    exp7 = yaml.safe_load(open(os.path.join(cfg_dir, "exp7_gaussian_noise.yaml")))
+    assert {k: exp7[k] for k in shared_keys} == ref
+    assert exp7["aug"] == "gaussian_noise"
+    assert exp7["noise_p"] == 0.8 and exp7["noise_std"] == 0.10
 
-def test_run_suite_dry_run():
+
+def test_run_suite_dry_run(tmp_path):
     import os
     import subprocess
     import sys
 
     root = os.path.join(os.path.dirname(__file__), "..")
     res6 = subprocess.run(
-        [sys.executable, "scripts/run_suite.py", "--seeds", "0", "--dry_run"],
+        [sys.executable, "scripts/run_suite.py", "--runs_root", str(tmp_path),
+         "--seeds", "0", "--dry_run"],
         cwd=root, capture_output=True, text=True, check=True,
     )
     assert res6.stdout.count("-m simclr_torch.pretrain") == 6
     assert res6.stdout.count("-m simclr_torch.linear_eval") == 6
 
     res7 = subprocess.run(
-        [sys.executable, "scripts/run_suite.py", "--seeds", "0", "--include_med", "--dry_run"],
+        [sys.executable, "scripts/run_suite.py", "--runs_root", str(tmp_path),
+         "--seeds", "0", "--include_med", "--dry_run"],
         cwd=root, capture_output=True, text=True, check=True,
     )
     assert res7.stdout.count("-m simclr_torch.pretrain") == 7
@@ -231,11 +279,33 @@ def test_run_suite_dry_run():
     m_i = res7.stdout.index("exp5m_equalize_cutout_med")
     assert w_i < s_i < m_i
     assert "exp6_simclr_color1.0" not in res7.stdout
+    assert "exp7_gaussian_noise" not in res7.stdout
 
-    res6_extra = subprocess.run(
-        [sys.executable, "scripts/run_suite.py", "--exps", "exp6_simclr_color1.0",
-         "--seeds", "0", "--dry_run"],
-        cwd=root, capture_output=True, text=True, check=True,
-    )
-    assert res6_extra.stdout.count("-m simclr_torch.pretrain") == 1
-    assert res6_extra.stdout.count("-m simclr_torch.linear_eval") == 1
+    for exp in ("exp6_simclr_color1.0", "exp7_gaussian_noise"):
+        extra = subprocess.run(
+            [sys.executable, "scripts/run_suite.py", "--runs_root", str(tmp_path),
+             "--exps", exp, "--seeds", "0", "--dry_run"],
+            cwd=root, capture_output=True, text=True, check=True,
+        )
+        assert extra.stdout.count("-m simclr_torch.pretrain") == 1
+        assert extra.stdout.count("-m simclr_torch.linear_eval") == 1
+        assert exp + ".yaml" in extra.stdout
+
+
+def test_noise_summary_includes_only_finished_seeds(tmp_path):
+    import csv
+    from scripts import run_suite
+
+    name = "exp7_gaussian_noise"
+    assert name not in run_suite.summary_exps(tmp_path)
+    complete = tmp_path / name / "seed_0"
+    complete.mkdir(parents=True)
+    (complete / "linear_eval.json").write_text('{"mean": 0.75}')
+    (tmp_path / name / "seed_1").mkdir()
+    run_suite.summarize(tmp_path, run_suite.summary_exps(tmp_path))
+    with (tmp_path / "summary.csv").open(newline="") as f:
+        rows = {row["experiment"]: row for row in csv.DictReader(f)}
+    assert "exp3_equalize" in rows
+    assert rows[name]["seeds"] == "0"
+    assert rows[name]["n_seeds"] == "1"
+    assert float(rows[name]["linear_eval_mean"]) == 0.75

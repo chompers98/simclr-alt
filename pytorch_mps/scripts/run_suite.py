@@ -14,6 +14,7 @@ Examples (run from pytorch_mps/):
   python -u scripts/run_suite.py --seeds 0 1 2 --num_workers 4 --include_med
 
   # Run a subset of experiments or preview commands:
+  python -u scripts/run_suite.py --exps exp7_gaussian_noise
   python -u scripts/run_suite.py --exps exp5a_equalize_cutout_weak exp5b_equalize_cutout_strong --seeds 0 1 2
   python -u scripts/run_suite.py --seeds 0 1 2 --dry_run
 
@@ -40,13 +41,18 @@ CORE_EXPS = [
 ]
 MED_EXP = "exp5m_equalize_cutout_med"
 ALL_EXPS = CORE_EXPS + [MED_EXP]  # weak -> strong -> med order
-EXTRA_EXPS = ["exp6_simclr_color1.0"]  # follow-up runs kept separate from default suite
+EXTRA_EXPS = ["exp6_simclr_color1.0", "exp7_gaussian_noise"]
 
 
 def resolve_exps(exps, include_med):
     if exps:
         return exps
     return ALL_EXPS if include_med else CORE_EXPS
+
+
+def summary_exps(runs_root):
+    extras = [e for e in EXTRA_EXPS if os.path.isdir(os.path.join(runs_root, e))]
+    return ALL_EXPS + extras
 
 
 def run_cmd(cmd, dry_run=False):
@@ -101,7 +107,7 @@ def summarize(runs_root, exps):
     print("\n" + md, flush=True)
 
     os.makedirs(runs_root, exist_ok=True)
-    with open(os.path.join(runs_root, "summary.md"), "w") as f:
+    with open(os.path.join(runs_root, "summary.md"), "w", encoding="utf-8") as f:
         f.write(md)
     with open(os.path.join(runs_root, "summary.csv"), "w", newline="") as f:
         w = csv.writer(f)
@@ -131,12 +137,7 @@ def main():
 
     exps = resolve_exps(a.exps, a.include_med)
     if a.summary_only:
-        if a.exps:
-            sum_exps = exps
-        else:
-            extras = [e for e in EXTRA_EXPS if os.path.isdir(os.path.join(a.runs_root, e))]
-            sum_exps = ALL_EXPS + extras
-        summarize(a.runs_root, sum_exps)
+        summarize(a.runs_root, a.exps or summary_exps(a.runs_root))
         return
 
     py = sys.executable
@@ -177,7 +178,8 @@ def main():
             ]
             run_cmd(eval_cmd, a.dry_run)
             if not a.dry_run:
-                summarize(a.runs_root, exps)
+                # Keep completed comparisons in the summary during follow-up runs.
+                summarize(a.runs_root, list(dict.fromkeys(summary_exps(a.runs_root) + exps)))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 Run `python scripts/plot_hypothesis.py` from pytorch_mps (NumPy + Matplotlib).
 Writes plain and captioned vector PDFs and 300 dpi PNGs alongside Figs. 1-2.
-The optional medium-cutout condition is included once all five seeds finish.
+Medium cutout and Gaussian noise are each included once all five seeds finish.
 """
 import argparse
 import csv
@@ -37,6 +37,7 @@ class Condition:
 
 
 CROP = Condition("exp1_no_color", "Crop + flip only", GRAY)
+NOISE = Condition("exp7_gaussian_noise", "Gaussian noise only", "#9b3276")
 SIMCLR = Condition("exp2_simclr", "SimCLR (s = 0.5)", BLUE)
 STRONG_COLOR = Condition("exp6_simclr_color1.0", "SimCLR (s = 1.0)", BLUE)
 EQ = Condition("exp3_equalize", "Equalize only", TEAL, "Equalize only")
@@ -48,7 +49,7 @@ MEDIUM = Condition("exp5m_equalize_cutout_med", "Equalize + medium cutout", "#81
                    "+ Medium cutout", "D", ":")
 STRONG = Condition("exp5b_equalize_cutout_strong", "Equalize + strong cutout", "#bd4025",
                    "+ Strong cutout", "v", "-.")
-CONDITIONS = (CROP, SIMCLR, STRONG_COLOR, EQ, COLOR, WEAK, MEDIUM, STRONG)
+CONDITIONS = (CROP, NOISE, SIMCLR, STRONG_COLOR, EQ, COLOR, WEAK, MEDIUM, STRONG)
 
 
 @dataclass
@@ -66,7 +67,7 @@ def load_results(root):
         missing = [p.name for p in paths if not (p / "linear_eval.json").is_file()]
         if missing:
             message = f"{condition.folder}: missing linear evaluation for {', '.join(missing)}"
-            if condition == MEDIUM:
+            if condition in (MEDIUM, NOISE):
                 print(f"Skipping optional {message}")
                 continue
             raise FileNotFoundError(message)
@@ -112,7 +113,6 @@ def plot_endpoints(results, out):
         ax.set_ylim(len(results) - 0.5, -0.5)
         ax.set_yticks(positions)
         ax.set_xticks(ticks)
-        ax.set_xlim(ticks[0], ticks[-1])
         ax.spines[:].set_visible(False)
         ax.tick_params(length=0, pad=6)
         ax.set_axisbelow(True)
@@ -130,6 +130,9 @@ def plot_endpoints(results, out):
             ax.text(1.29, y, f"{values.mean():.2f} ± {values.std(ddof=1):.2f}",
                     transform=ax.get_yaxis_transform(), ha="center", va="center",
                     fontsize=10.5)
+        # Leave room for follow-up results beyond the original tick range.
+        low, high = ax.dataLim.intervalx
+        ax.set_xlim(min(ticks[0], low - 1), max(ticks[-1], high + 1))
     axes[0].set_yticklabels([c.label for c in results], fontsize=10.5)
     axes[0].text(-0.05, 1.04, "Pretraining augmentation", ha="right",
                  transform=axes[0].transAxes, weight="bold", fontsize=10.5)
@@ -168,10 +171,13 @@ def plot_dynamics(results, out):
             ax.plot(x, mean, label=condition.curve_label, color=condition.color, lw=1.8,
                     linestyle=condition.linestyle, marker=condition.marker, ms=5,
                     markevery=markevery, markeredgecolor="white", markeredgewidth=0.55)
-    axes[0].set_ylim(0, 80)
-    axes[1].set_ylim(40, 80)
+    for ax, low in zip(axes, (0, 40)):
+        bottom, top = ax.dataLim.intervaly
+        ax.set_ylim(min(low, max(0, bottom - 1)), max(80, top + 1))
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, ncol=len(handles), loc="upper center", frameon=False,
+    if len(handles) > 4:
+        fig.subplots_adjust(top=0.74)
+    fig.legend(handles, labels, ncol=3 if len(handles) > 4 else len(handles), loc="upper center", frameon=False,
                fontsize=10.5, columnspacing=1.6)
     match_gap = abs((results[COLOR].matching[:, -1] - results[STRONG].matching[:, -1]).mean())
     knn_gap = (results[COLOR].knn[:, -1] - results[STRONG].knn[:, -1]).mean()
